@@ -16,7 +16,7 @@ export default class Question extends Autoloader{
 	id = "";
 	question = "";			// May be set to file://<FileType> where FileType is a key from FileTypes (Sound/Image) 
 	answer = "";
-	forceLowercase = false;		// Todo: Force lower case in the question
+	allowLowercase = false;		// Don't auto captialize question
 	
 	_value = 0;				// Question value. Cached by game
 	_category = null;		// This is only set when the question belongs to a category
@@ -40,7 +40,7 @@ export default class Question extends Autoloader{
 			id : this.id,
 			question : this.question,
 			answer : this.answer,
-			forceLowercase : this.forceLowercase,
+			allowLowercase : this.allowLowercase,
 		};
 	}
 
@@ -80,10 +80,18 @@ export default class Question extends Autoloader{
 
 	async getFileUrl(){
 
-		const file = await this.getFile();
-		if( !file )
-			return null;
-		return URL.createObjectURL(file);
+		let out = this._category.objectUrls.get(this.id);
+		if( !out ){
+			const file = await this.getFile();
+			if( !file )
+				return null;
+
+			out = URL.createObjectURL(file);
+			this._category.objectUrls.set(this.id, out);
+
+		}
+
+		return out;
 
 	}
 	

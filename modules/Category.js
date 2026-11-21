@@ -1,6 +1,7 @@
 import Autoloader from "./_Autoloader.js";
 import Question from "./Question.js";
 import JSZip from "../lib/jszip.min.js";
+import Game from "./Game.js";
 
 export default class Category extends Autoloader{
 
@@ -9,6 +10,8 @@ export default class Category extends Autoloader{
 	id = "";
 	name = "";
 	questions = [];
+
+	objectUrls = new Map();		// prevents memory leak
 
 	constructor( data ){
 		super(data);
@@ -106,13 +109,20 @@ export default class Category extends Autoloader{
 
 	static async import( obj, game ){
 
+		if( !obj || typeof obj !== "object" )
+			throw new Error("Invalid category import data");
+
 		const category = new this(obj);
 
-		// Todo: Check if category already exists, in that case delete
-		// Todo: Store in DB
+		const existing = await Game.dbGetCategoryById(category.id);
+		if( existing )
+			await existing.onDelete();
 
-		if( game )
+		await Game.dbSaveCategory(category);
+
+		if( game ){
 			game.addCategory(category);
+		}
 
 		return category;
 
@@ -148,6 +158,10 @@ export default class Category extends Autoloader{
 	async onDelete(){
 		if( !this.id )
 			return false;
+
+		const urls = this.objectUrls.values();
+		for( const url of urls )
+			URL.revokeObjectURL(url);
 
 		const root = await navigator.storage.getDirectory();
 		try{

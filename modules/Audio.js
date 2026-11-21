@@ -33,6 +33,17 @@ export default class Audio{
 
 	}
 
+	
+	async unregisterSound( id ){
+
+		const sound = this.activeSound.get(id);
+		if( !sound )
+			return;
+		sound.stop();
+		this.activeSound.delete(id);
+		
+	}
+
 	// Accepts an object with id : url
 	async registerSounds( obj ){
 
@@ -84,7 +95,7 @@ class Sound{
 
 		this.parentAudio = parentAudio;
 		url = String(url);
-		if( !url.startsWith('/') )
+		if( !url.startsWith('/') && !url.startsWith("blob:") )
 			url = '/media/audio/'+url+'.ogg';
 
 		this.url = url;

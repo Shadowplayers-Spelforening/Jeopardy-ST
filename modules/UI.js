@@ -27,6 +27,8 @@ export default class UI{
 	controls = document.querySelector('#controls > ul');
 	scoreboard = document.getElementById('scoreboard');
 
+	questionSound = null;
+
 	constructor(){
 
 		this.menu.querySelectorAll('.button').forEach(b => b.addEventListener('click', (event) => {
@@ -214,57 +216,14 @@ export default class UI{
 			colDiv.append(div);
 
 			const span = document.createElement('span');
-			span.style.overflowWrap = 'normal';
 
 			div.append(span);
-			span._resize = () => {
-				const parent = span.parentElement;
-				if( !parent )
-					return;
-
-				requestAnimationFrame(() => {
-					const vmin = Math.min(window.innerWidth, window.innerHeight);
-					const bounds = parent.getBoundingClientRect();
-					const maxWidth = Math.max(bounds.width * 0.95, 1);
-					const maxHeight = Math.max(bounds.height * 0.9, 1);
-					const fontSize = parseFloat(getComputedStyle(span).fontSize) || 24;
-
-					span.style.width = `${maxWidth}px`;
-					span.style.maxWidth = `${maxWidth}px`;
-					let min = 8;
-					let max = 0.03 * vmin;
-					let best = fontSize;
-
-					for( let i = 0; i < 12; ++i ){
-
-						const mid = (min + max) / 2 * 0.95;
-						span.style.fontSize = `${mid}px`;
-						const fits = span.scrollWidth <= maxWidth && span.scrollHeight <= maxHeight;
-						if( fits ){
-							best = mid;
-							min = mid;
-						}
-						else{
-							max = mid;
-						}
-					}
-
-					span.style.fontSize = `${best}px`;
-				});
-			};
-			if( 'ResizeObserver' in window ){
-				const resizeObserver = new ResizeObserver(() => {
-					span._resize();
-				});
-				resizeObserver.observe(div);
-				span._resizeObserver = resizeObserver;
-			}
-			window.addEventListener('resize', span._resize, { passive: true });
 			titleSpan = span;
 
 		}
 		else
 			titleSpan = colDiv.childNodes[0].childNodes[0];
+
 
 		titleSpan.oninput = () => {
 
@@ -272,15 +231,20 @@ export default class UI{
 			span._save = setTimeout(() => {
 				category.name = span.innerText.trim() || '???';
 				Game.dbSaveCategory(category);
-				span._resize();
+
 			}, 500);
 
+
 		};
+
 
 		const span = colDiv.childNodes[0].childNodes[0];
 		span.innerText = this.game.presentedCategories.has(category.id) || editMode ? category.name : '???';
 		span.contentEditable = editMode;
 		span.spellcheck = false;
+
+
+
 		colDiv.childNodes[0].classList.toggle('hidden', false);
 
 		for( let i = 0; i < questions.length; ++i ){
@@ -324,7 +288,6 @@ export default class UI{
 
 		}
 
-		titleSpan._resize();
 
 	}
 
@@ -534,16 +497,52 @@ export default class UI{
 			if( !file )
 				return;
 
-			let data = {};
-			// Todo: If json file, load onto data. If zip file, find manifest.json and load fetch data from there
-			// if data.categories exist, loop over them and add them via Category.import
-			// If file is a zip file, also call importFiles with a reference to the zip file, for each category
+			try{
+				let data = {};
+				let zip = null;
 
-			const game = new Game(data.game);
-			await Game.saveGame(game);
-			this.toggleModal(false);
-			await Game.loadGame(game.id);
-			event.target.value = '';
+				if( /\.zip$/i.test(file.name) || file.type === 'application/zip' ){
+					zip = await JSZip.loadAsync(file);
+					const manifest = zip.file('manifest.json');
+					if( !manifest )
+						throw new Error("The archive does not contain manifest.json");
+					data = JSON.parse(await manifest.async('text'));
+				}
+				else{
+					data = JSON.parse(await file.text());
+				}
+
+				if( Array.isArray(data.categories) ){
+
+					const importedCategories = [];
+					for( const categoryData of data.categories ){
+
+						const category = await Category.import(categoryData);
+						if( zip )
+							await category.importFiles(zip);
+						importedCategories.push(category);
+
+					}
+
+				}
+
+				const gameData = data.game;
+				if( !gameData || typeof gameData !== 'object' )
+					throw new Error("The import does not contain valid game data");
+
+				const game = new Game(gameData);
+				await Game.saveGame(game);
+				this.toggleModal(false);
+				await Game.loadGame(game.id);
+				
+			}
+			catch( error ){
+				console.error("Unable to import game", error);
+				alert("Unable to import game: " + (error.message || error));
+			}
+			finally{
+				event.target.value = '';
+			}
 	
 		});
 
@@ -693,12 +692,29 @@ export default class UI{
 			const files = Array.from(event.target.files);
 
 			for( const file of files ){
+				try{
+					let data;
+					let zip = null;
 
-				let data = {};
+					if( /\.zip$/i.test(file.name) || file.type === 'application/zip' ){
+						zip = await JSZip.loadAsync(file);
+						const manifest = zip.file('manifest.json');
+						if( !manifest )
+							throw new Error("The archive does not contain manifest.json");
+						data = JSON.parse(await manifest.async('text'));
+					}
+					else{
+						data = JSON.parse(await file.text());
+					}
 
-				// Todo: If JSON file, read it directly and just call Category.import, and if zip, use Category.import with the manifest, then call importFiles with the archive
-				
-
+					const category = await Category.import(data, game);
+					if( zip )
+						await category.importFiles(zip);
+				}
+				catch( error ){
+					console.error("Unable to import category", file.name, error);
+					alert("Unable to import " + file.name + ": " + (error.message || error));
+				}
 			}
 
 			game.draw(true);
@@ -868,6 +884,24 @@ export default class UI{
 
 		}
 
+		let saveTimeout;
+
+		const save = async () => {
+
+			clearTimeout(saveTimeout);
+			saveTimeout = setTimeout(() => {
+				if( category instanceof Game ){
+					game.save();
+					this.renderStatus();
+				}
+				else{
+					Game.dbSaveCategory(category);
+					this.draw();
+				}
+			}, 500);
+
+		};
+
 		span = document.createElement('span');
 		span.innerText = 'Question: ';
 		elements.push(span);
@@ -882,19 +916,11 @@ export default class UI{
 			question.question = qInput.value.trim();
 			if( !isFinalQuestion && pre && !question.isMediaQuestion() )
 				await question.deleteFile();
-			
-			if( isFinalQuestion ){
-				game.save();
-				this.renderStatus();
-			}
-			else{
-				qInput._save = setTimeout(() => {
-					Game.dbSaveCategory(category);
-					this.draw();
-				}, 500);
-			}
+			save();
+
 		});
 
+		// File upload
 		if( !isFinalQuestion ){
 			const clearFileDragHover = () => qInput.classList.remove('fileDragHover');
 
@@ -944,19 +970,26 @@ export default class UI{
 
 		aInput.addEventListener('input', () => {
 			
-			clearTimeout(aInput._save);
+			
 			question.answer = aInput.value.trim();
-			if( category instanceof Game ){
-				game.save();
-				this.renderStatus();
-			}
-			else
-				aInput._save = setTimeout(() => {
-					Game.dbSaveCategory(category);
-					this.draw();
-				}, 500);
+			save();
 			
 		});
+
+		let label = document.createElement('label');
+		elements.push(label);
+		let preventUppercase = document.createElement('input');
+		preventUppercase.type = "checkbox";
+		label.appendChild(preventUppercase);
+		label.appendChild(document.createTextNode("Tillåt små bokstäver"));
+		preventUppercase.checked = Boolean(question.allowLowercase);
+
+		preventUppercase.addEventListener('change', () => {
+			question.allowLowercase = preventUppercase.checked;
+			save();
+
+		});
+
 
 		this.modalContent.replaceChildren(...elements);
 
@@ -1003,11 +1036,16 @@ export default class UI{
 	// Show the question in game
 	async toggleQuestion( question, answered = false ){
 		
+		if( this.questionSound ){
+			this.questionSound = null;
+			Game.audio.unregisterSound('_question_');
+		}
+
 		if( !(question instanceof Question) ){
 			this.question.classList.toggle("disabled", true);
 			return;
 		}
-		
+
 		// The div on the board
 		const questionDiv = this.board.querySelector('div[data-id=\''+question.id+'\']');
 		let left = 0, top = 0;
@@ -1019,26 +1057,34 @@ export default class UI{
 		}
 
 		const content = this.questionContent;
-		content.classList.remove('image', 'sound');
+		content.classList.remove('image', 'sound', 'anyCase');
 
+		if( question.allowLowercase )
+			content.classList.add('anyCase');
 		
 		
-		
-		if( question.isImageQuestion() ){
+		if( question.isImageQuestion() && !answered ){
 			content.classList.add('image');
 			const img = document.createElement('img');
 			img.src = await question.getFileUrl();
 			this.questionText.replaceChildren(img);
 		}
-		else if( question.isSoundQuestion() ){
+		else if( question.isSoundQuestion() && !answered ){
+
 			content.classList.add('sound');
-			console.log("Todo: Handle sound files");
+			this.questionText.innerText = '🎵';
+			const file = await question.getFileUrl();
+			await Game.audio.registerSound("_question_", file);
+			this.questionSound = Game.audio.playSound('_question_');
+
 		}
 		else{
+
 			this.questionText.replaceChildren();
 			this.questionText.innerText = answered ? question.answer : question.question;
 			this.questionText.style.fontSize = '';
 			this.fitText(this.questionText, this.questionContent, 18, 320);
+
 		}
 
 		this.toggleQuestionActive(false);

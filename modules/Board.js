@@ -60,9 +60,7 @@ export default class Board extends Autoloader{
 		if( this.categories.length >= Board.MAX_CATEGORIES )
 			throw new Error("Too many categories");
 
-		if( this.getCategoryByID(category.id) )
-			throw new Error("Category already exists");
-
+		this.removeCategory(category.id);
 		this.categories.push(category);
 
 	}
