@@ -3,6 +3,7 @@ import Constants from "./Constants.js";
 import Game from "./Game.js";
 import Question from "./Question.js";
 import Team from "./Team.js";
+import JSZip from '../lib/jszip.min.js';
 
 export default class UI{
 
@@ -316,8 +317,8 @@ export default class UI{
 			div.classList.toggle("hidden", false);
 			div.dataset.id = question.id;
 
-			div.onclick = event => {
-				game.onQuestionClicked(question);
+			div.onclick = async event => {
+				await game.onQuestionClicked(question);
 			};
 			
 
@@ -521,7 +522,7 @@ export default class UI{
 
 		let importInput = document.createElement('input');
 		importInput.type = 'file';
-		importInput.accept = '.json';
+		importInput.accept = '.json,.zip,application/zip';
 		importInput.multiple = false;
 		importForm.append(importInput);
 
@@ -530,30 +531,19 @@ export default class UI{
 			event.preventDefault();
 			
 			const file = Array.from(event.target.files)[0];
-
-			let data;
-			try{
-				const text = await file.text();
-				data = JSON.parse(text);
-			}catch(error){
-				console.error(`Invalid JSON in ${file.name}:`, error.message);
+			if( !file )
 				return;
-			}
 
-			if( !Array.isArray(data.categories) || typeof data.game !== "object" ){
-				console.error("Invalid data received in file", file.name);
-				return;
-			}
-
-			const categories = data.categories.map(cat => {
-				return Game.dbSaveCategory(new Category(cat))
-			});
-			await Promise.all(categories);
+			let data = {};
+			// Todo: If json file, load onto data. If zip file, find manifest.json and load fetch data from there
+			// if data.categories exist, loop over them and add them via Category.import
+			// If file is a zip file, also call importFiles with a reference to the zip file, for each category
 
 			const game = new Game(data.game);
 			await Game.saveGame(game);
 			this.toggleModal(false);
 			await Game.loadGame(game.id);
+			event.target.value = '';
 	
 		});
 
@@ -618,18 +608,27 @@ export default class UI{
 			let ex = document.createElement('input');
 			ex.type = 'button';
 			ex.value = 'Export (w.Cat)';
-			ex.addEventListener('click', (event) => {
+			ex.addEventListener('click', async (event) => {
 				
+				const categories = await game.getAllCategories();
 				const out = {
 					game : game.dump(),
-					categories : game.getAllCategories()
+					categories : categories.map(category => category.dump())
 				};
-				const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+
+				const zip = new JSZip();
+				zip.file('manifest.json', JSON.stringify(out));
+				for( const category of categories ){
+					for( const file of await category.getAllFiles() )
+						zip.file(file.name, file);
+				}
+
+				const blob = await zip.generateAsync({type: 'blob'});
 				const url = URL.createObjectURL(blob);
 				const a = document.createElement('a');
 				a.href = url;
 				let name = game.name.replace(/[^A-Z0-9]/ig, "_");
-				a.download = 'JeopardyGame_'+name+'.json';
+				a.download = 'JeopardyGame_'+name+'.zip';
 				a.click();
 				URL.revokeObjectURL(url);
 
@@ -684,7 +683,7 @@ export default class UI{
 
 		let importInput = document.createElement('input');
 		importInput.type = 'file';
-		importInput.accept = '.json';
+		importInput.accept = '.json,.zip,application/zip';
 		importInput.multiple = true;
 		importForm.append(importInput);
 
@@ -695,27 +694,16 @@ export default class UI{
 
 			for( const file of files ){
 
-				let data;
-				try{
-					const text = await file.text();
-					data = JSON.parse(text);
-				}catch(error){
-					console.error(`Invalid JSON in ${file.name}:`, error.message);
-					continue;
-				}
+				let data = {};
 
-				if( !data.name || !data.id || !Array.isArray(data.questions) ){
-					console.error("Invalid data received in file", file.name);
-					continue;
-				}
-
-				const category = new Category(data);
-				await Game.dbSaveCategory(category);
-				game.addCategory(category);
+				// Todo: If JSON file, read it directly and just call Category.import, and if zip, use Category.import with the manifest, then call importFiles with the archive
+				
 
 			}
 
-			event.target.files = null;
+			game.draw(true);
+			game.save();
+			event.target.value = '';
 			this.showCategoryBrowser();
 					
 		});
@@ -778,9 +766,14 @@ export default class UI{
 			let del = document.createElement('input');
 			del.type = 'button';
 			del.value = 'Delete';
-			del.addEventListener('click', (event) => {
+			del.addEventListener('click', async (event) => {
 				if( confirm('Do you really want to delete this category?') ){
 					game.removeCategory(category.id);
+					try{
+						await category.onDelete();
+					}catch(err){
+						console.error(err);
+					}
 					Game.dbDeleteCategory(category.id);
 					this.showCategoryBrowser();
 				}
@@ -790,16 +783,39 @@ export default class UI{
 			let ex = document.createElement('input');
 			ex.type = 'button';
 			ex.value = 'Export';
-			ex.addEventListener('click', (event) => {
+			ex.addEventListener('click', async (event) => {
 				
-				const blob = new Blob([JSON.stringify(category.dump())], { type: 'application/json' });
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement('a');
-				a.href = url;
-				let name = category.name.replace(/[^A-Z0-9]/ig, "_");
-				a.download = 'JeopardyCategory_'+name+'.json';
-				a.click();
-				URL.revokeObjectURL(url);
+				const files = await category.getAllFiles();
+				const name = category.name.replace(/[^A-Z0-9]/ig, "_");
+				const outName = 'JeopardyCategory_'+name;
+
+				// If there are no files, just download the JSON file
+				if( !files.length ){
+
+					const blob = new Blob([JSON.stringify(category.dump())], { type: 'application/json' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = outName+'.json';
+					a.click();
+					URL.revokeObjectURL(url);
+
+				}
+				else{
+
+					const zip = new JSZip();
+					zip.file('manifest.json', JSON.stringify(category.dump()));
+					for( const file of files )
+						zip.file(file.name, file);
+
+					const blob = await zip.generateAsync({type: 'blob'});
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = outName+'.zip';
+					a.click();
+					URL.revokeObjectURL(url);
+				}
 
 			});
 			td.append(ex);
@@ -859,22 +875,64 @@ export default class UI{
 		qInput.name = 'question';
 		qInput.value = question.question;
 		elements.push(qInput);
-		qInput.addEventListener('input', () => {
+		qInput.addEventListener('input', async () => {
 			
 			clearTimeout(qInput._save);
+			const pre = question.isMediaQuestion();
 			question.question = qInput.value.trim();
-
+			if( !isFinalQuestion && pre && !question.isMediaQuestion() )
+				await question.deleteFile();
+			
 			if( isFinalQuestion ){
 				game.save();
 				this.renderStatus();
 			}
-			else
+			else{
 				qInput._save = setTimeout(() => {
 					Game.dbSaveCategory(category);
 					this.draw();
 				}, 500);
-				
+			}
 		});
+
+		if( !isFinalQuestion ){
+			const clearFileDragHover = () => qInput.classList.remove('fileDragHover');
+
+			qInput.addEventListener('dragenter', event => {
+				event.preventDefault();
+				qInput.classList.add('fileDragHover');
+			});
+
+			qInput.addEventListener('dragover', event => {
+				event.preventDefault();
+				if( event.dataTransfer )
+					event.dataTransfer.dropEffect = 'copy';
+			});
+
+			qInput.addEventListener('dragleave', event => {
+				if( !qInput.contains(event.relatedTarget) )
+					clearFileDragHover();
+			});
+
+			qInput.addEventListener('drop', async event => {
+				event.preventDefault();
+				clearFileDragHover();
+
+				const file = event.dataTransfer?.files?.[0];
+				if( !file )
+					return;
+
+				try{
+					await question.uploadFile(file);
+					qInput.value = question.question;
+					await Game.dbSaveCategory(category);
+					this.draw();
+				}
+				catch( error ){
+					console.error(error);
+				}
+			});
+		}
 
 		span = document.createElement('span');
 		span.innerText = 'Answer: ';
@@ -943,13 +1001,14 @@ export default class UI{
 	}
 
 	// Show the question in game
-	toggleQuestion( question, answered = false ){
+	async toggleQuestion( question, answered = false ){
 		
 		if( !(question instanceof Question) ){
 			this.question.classList.toggle("disabled", true);
 			return;
 		}
 		
+		// The div on the board
 		const questionDiv = this.board.querySelector('div[data-id=\''+question.id+'\']');
 		let left = 0, top = 0;
 		// Get center of question div in window coordinates
@@ -959,15 +1018,35 @@ export default class UI{
 			top = rect.top + rect.height/2;
 		}
 
+		const content = this.questionContent;
+		content.classList.remove('image', 'sound');
+
+		
+		
+		
+		if( question.isImageQuestion() ){
+			content.classList.add('image');
+			const img = document.createElement('img');
+			img.src = await question.getFileUrl();
+			this.questionText.replaceChildren(img);
+		}
+		else if( question.isSoundQuestion() ){
+			content.classList.add('sound');
+			console.log("Todo: Handle sound files");
+		}
+		else{
+			this.questionText.replaceChildren();
+			this.questionText.innerText = answered ? question.answer : question.question;
+			this.questionText.style.fontSize = '';
+			this.fitText(this.questionText, this.questionContent, 18, 320);
+		}
+
+		this.toggleQuestionActive(false);
+
 		this.questionContent.classList.toggle('noTransition', true);
 		// Convert to percent
 		this.questionContent.style.left = left/window.innerWidth * 100 + '%';
 		this.questionContent.style.top = top/window.innerHeight * 100 + '%';
-		
-		this.questionText.innerText = answered ? question.answer : question.question;
-		this.questionText.style.fontSize = '';
-		this.fitText(this.questionText, this.questionContent, 18, 320);
-		this.toggleQuestionActive(false);
 
 		setTimeout(() => {
 			this.questionContent.classList.toggle('noTransition', false);

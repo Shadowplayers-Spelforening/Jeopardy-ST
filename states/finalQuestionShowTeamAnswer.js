@@ -46,7 +46,7 @@ export default () => {
 		});
 		
 		// Draw the wager as a question
-		Game.ui.toggleQuestion(question);
+		await Game.ui.toggleQuestion(question);
 		Game.ui.toggleQuestionActive(team);
 
 		team.lastText = '';		// Need to clear for it to advance to the next team
@@ -54,7 +54,7 @@ export default () => {
 	};
 	out.onStateExit = async function(){
 		const game = this.game;
-		Game.ui.toggleQuestion(false);
+		await Game.ui.toggleQuestion(false);
 	};
 
 	return out;

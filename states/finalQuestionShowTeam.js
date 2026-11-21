@@ -29,7 +29,7 @@ export default () => {
 		});
 		
 		// Draw the wager as a question
-		Game.ui.toggleQuestion(question);
+		await Game.ui.toggleQuestion(question);
 		Game.ui.toggleQuestionActive(team);
 
 	};

@@ -525,7 +525,7 @@ export default class Game extends Autoloader{
 
 
 	// Events from UI
-	onQuestionClicked( question ){
+	async onQuestionClicked( question ){
 
 		if( Game.isEditMode() ){
 			
@@ -538,7 +538,7 @@ export default class Game extends Autoloader{
 			let type = Question.Type.Regular;
 			if( this.isQuestionDailyDouble(question) )
 				type = Question.Type.DailyDouble;
-			this.setActiveQuestion(question, type);
+			await this.setActiveQuestion(question, type);
 
 		}
 
@@ -853,12 +853,12 @@ export default class Game extends Autoloader{
 
 	// Asks a question
 	// Type can either be Question.Type.* or undefined if we shouldn't modify the type
-	setActiveQuestion( question, type ){
+	async setActiveQuestion( question, type ){
 
 		if( question === false ){
 
 			this.activeQuestion = '';
-			Game.ui.toggleQuestion(false);
+			await Game.ui.toggleQuestion(false);
 			return;
 
 		}
@@ -887,16 +887,16 @@ export default class Game extends Autoloader{
 	}
 
 	// Also shows the answer
-	setActiveQuestionCompleted(){
+	async setActiveQuestionCompleted(){
 
 		const question = this.getActiveQuestion();
 		if( !question )
 			return;
 
 		Game.ui.setQuestionTimeLeft(0,0);
-		Game.ui.toggleQuestion(question, true);
+		await Game.ui.toggleQuestion(question, true);
 		this.completedQuestions.add(question.id);
-		this.setActiveQuestion(false);
+		await this.setActiveQuestion(false);
 		this.draw();
 		this.save();
 

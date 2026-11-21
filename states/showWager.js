@@ -45,7 +45,7 @@ export default () => {
 		});
 		
 		// Draw the wager as a question
-		Game.ui.toggleQuestion(question);
+		await Game.ui.toggleQuestion(question);
 		Game.ui.toggleQuestionActive(team);
 		
 		if( !game.lastAnswerCorrect )
@@ -60,7 +60,7 @@ export default () => {
 	};
 	out.onStateExit = async function(){
 		const game = this.game;
-		Game.ui.toggleQuestion(false);
+		await Game.ui.toggleQuestion(false);
 	};
 
 	return out;

@@ -41,7 +41,7 @@ export default () => {
 			id : unpresented[0].id,
 			question : unpresented[0].name,
 		});
-		Game.ui.toggleQuestion(question);
+		await Game.ui.toggleQuestion(question);
 		game.draw();
 		game.soundCategory();
 

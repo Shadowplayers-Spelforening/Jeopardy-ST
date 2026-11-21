@@ -35,7 +35,7 @@ export default () => {
 		const team = game.getAnsweringTeam();
 		team.buzzerEnabled = true;
 		const question = game.getActiveQuestion();
-		Game.ui.toggleQuestion(new Question({
+		await Game.ui.toggleQuestion(new Question({
 			id : question.id,
 			question : "Daily Double!"
 		}));

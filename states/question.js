@@ -27,9 +27,9 @@ export default () => {
 	);
 	// Correct
 	out.addKeyBinding('Enter', 'Correct',
-		function(){
+		async function(){
 			this.stopAnswerInterval();
-			this.onAnswerCorrect();
+			await this.onAnswerCorrect();
 		},
 		function(){ return this.game.getActiveQuestion() && this.game.getAnsweringTeam(); },
 	);
@@ -80,7 +80,7 @@ export default () => {
 		this.startAnswerInterval();
 
 		const question = game.getActiveQuestion();
-		Game.ui.toggleQuestion(question, false);
+		await Game.ui.toggleQuestion(question, false);
 
 		// Immediately start the team answer timer
 		if( game.activeQuestionType !== Question.Type.Regular )
@@ -203,7 +203,7 @@ export default () => {
 
 	};
 
-	out.onAnswerCorrect = function(){
+	out.onAnswerCorrect = async function(){
 		const game = this.game;
 
 		this.onResult();
@@ -214,7 +214,7 @@ export default () => {
 			return;
 
 		game.lastAnswerCorrect = true;
-		game.setActiveQuestionCompleted();
+		await game.setActiveQuestionCompleted();
 		game.soundCorrect();
 
 		if( game.activeQuestionType === Question.Type.DailyDouble )
@@ -283,14 +283,14 @@ export default () => {
 	};
 
 	// No player buzzed in, and we ran out of time
-	out.onQuestionTimedOut = function( allowSound = true ){
+	out.onQuestionTimedOut = async function( allowSound = true ){
 
 		if( allowSound )
 			this.game.soundTimeout();
 
 		this.questionTicks = this.answerTicks = 0;
 		this.onResult();
-		this.game.setActiveQuestionCompleted();
+		await this.game.setActiveQuestionCompleted();
 		this.updateControls();
 
 	};

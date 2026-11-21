@@ -48,7 +48,7 @@ export default () => {
 		
 		const game = this.game;
 		game.disableAllBuzzers();
-		game.setActiveQuestion(false);
+		await game.setActiveQuestion(false);
 
 	};
 	out.onStateExit = async function(){

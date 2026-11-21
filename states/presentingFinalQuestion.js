@@ -12,10 +12,10 @@ export default () => {
 
 	out.addKeyBinding(
 		'Enter', 'Continue',
-		function(){
+		async function(){
 
 			const game = this.game;
-			game.setActiveQuestion(game.finalQuestion, Question.Type.Final);
+			await game.setActiveQuestion(game.finalQuestion, Question.Type.Final);
 			game.setState('question');
 			
 			return true;
@@ -40,7 +40,7 @@ export default () => {
 			id : 'finalQuestionCategory',
 			question : game.finalQuestionCategory,
 		});
-		Game.ui.toggleQuestion(question);
+		await Game.ui.toggleQuestion(question);
 		
 		for( let team of game.teams ){
 
