@@ -340,6 +340,10 @@ export default () => {
 			return;
 
 		team.lastText = String(text).trim() || '...';
+		team.buzzerEnabled = false;
+		team.setDisplayMode(Team.Displaymode.Score);
+		game.updateDisplay(team);
+		game.updateBuzzer(team);
 
 		this.updateControls();
 		if( this.allTeamsHaveSuppliedText() ){
