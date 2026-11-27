@@ -376,7 +376,7 @@ export default class UI{
 			table.append(tr);
 			const td = document.createElement('td');
 			tr.append(td);
-			td.innerText = team.name;
+			td.innerText = team.getName();
 			const td2 = document.createElement('td');
 			tr.append(td2);
 			td2.innerText = team.score;
@@ -1134,7 +1134,7 @@ export default class UI{
 		}
 
 		if( team instanceof Team ){
-			this.questionTeam.innerText = team.name;
+			this.questionTeam.innerText = team.getName();
 			this.questionContent.classList.add(team.getColorLabel());
 		}
 

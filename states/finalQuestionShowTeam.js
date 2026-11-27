@@ -25,7 +25,7 @@ export default () => {
 
 		const team = game.getAnsweringTeam();
 		const question = new Question({
-			question : String(team.name),
+			question : String(team.getName()),
 		});
 		
 		// Draw the wager as a question

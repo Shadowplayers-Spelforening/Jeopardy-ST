@@ -694,12 +694,12 @@ export default class Game extends Autoloader{
 		else if( dm === Team.Displaymode.Numpad ){
 
 			const maxVal = Math.max(2000, team.score);
-			Game.Serial.taskShowNumpad(team.color, 0, 0xFFFFFF, maxVal, "Enter your bet [max "+maxVal+"]:"); // Todo: Configure min bet
+			Game.Serial.taskShowNumpad(team.color, 0, 0xFFFFFF, maxVal, "Enter your bet [max "+maxVal+"], then press button"); // Todo: Configure min bet
 
 		}
 		else if( dm === Team.Displaymode.Keyboard ){
 			
-			Game.Serial.taskShowKeyboard(team.color, 0, 0xFFFFFF, 100, "Your Answer:");
+			Game.Serial.taskShowKeyboard(team.color, 0, 0xFFFFFF, 100, "Type answer, then press button");
 
 		}
 

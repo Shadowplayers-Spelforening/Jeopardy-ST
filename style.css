@@ -300,7 +300,7 @@ table.listing tr.active{
 }
 #categories{
 	display:flex;
-	margin-top:5vmin;
+	margin-top:2.5vmin;
 	user-select: none;
 }
 #categories > div.category > div.title{
@@ -316,8 +316,8 @@ table.listing tr.active{
 	display:inline-block;
 }
 #categories > div.category > div{
-	width: 13vmin;
-	height:13vmin;
+	width: 12.5vmin;
+	height:12.5vmin;
 	background: #345;
 	display:flex;
 	justify-content: center;
