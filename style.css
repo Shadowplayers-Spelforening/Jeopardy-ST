@@ -309,7 +309,7 @@ table.listing tr.active{
 }
 #categories > div.category > div.title > span{
 	text-fit: grow 200%;
-	font-size: 2vmin;
+	font-size: 1.5vmin;
 	text-align: center;
 	text-transform: uppercase;
 	width: 100%;
